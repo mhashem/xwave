@@ -1,0 +1,10 @@
+[package]
+name = "xwave-client"
+version.workspace = true
+edition.workspace = true
+publish.workspace = true
+
+[dependencies]
+xwave-formats.workspace = true
+xwave-logic.workspace = true
+bevy.workspace = true

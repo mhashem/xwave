@@ -1,0 +1,17 @@
+[workspace]
+resolver = "3"
+members = ["crates/xwave-formats", "crates/xwave-logic", "crates/xwave-client"]
+
+[workspace.package]
+version = "0.1.0"
+edition = "2024"
+publish = false
+
+[workspace.dependencies]
+xwave-formats = { path = "crates/xwave-formats" }
+xwave-logic = { path = "crates/xwave-logic" }
+bevy = { version = "0.20.1", default-features = false, features = ["3d"] }
+
+# Our own code stays debuggable, but Bevy is unusably slow without optimisation.
+[profile.dev.package."*"]
+opt-level = 2
