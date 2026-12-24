@@ -6,7 +6,7 @@ use crate::{
     rules::{Rules, UnitType},
 };
 use std::{
-    collections::{BTreeMap, VecDeque},
+    collections::{BTreeMap, BTreeSet, VecDeque},
     hash::{Hash, Hasher},
 };
 
@@ -46,6 +46,8 @@ pub struct Unit {
     pub health: i32,
     pub target: Option<UnitId>,
     path: VecDeque<Cell>,
+    /// The path was chosen to reach the target, so it ends once in range.
+    chasing: bool,
     cooldown: u32,
 }
 
@@ -59,7 +61,7 @@ pub enum Command {
 /// What happened during a tick, for the client to draw.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Event {
-    Fired { from: Pos, to: Pos },
+    Fired { shooter: UnitId, target: UnitId, from: Pos, to: Pos },
     Destroyed { id: UnitId, at: Pos },
 }
 
@@ -97,6 +99,7 @@ impl World {
             health: self.rules.units[kind].health,
             target: None,
             path: VecDeque::new(),
+            chasing: false,
             cooldown: 0,
         };
         self.units.insert(id, unit);
@@ -150,6 +153,7 @@ impl World {
                 }
             }
         }
+        self.spread_out();
         self.tick += 1;
         events
     }
@@ -166,6 +170,7 @@ impl World {
                     };
                     if let Some(path) = path::find(&self.map, unit.pos.cell(), goal) {
                         unit.path = path.into();
+                        unit.chasing = false;
                         unit.target = None;
                     }
                 }
@@ -180,6 +185,46 @@ impl World {
                         unit.path.clear();
                     }
                 }
+            }
+        }
+    }
+
+    /// Units may pass through each other, but not stop in the same cell:
+    /// a parked unit steps aside if a unit with a lower id is parked there too.
+    fn spread_out(&mut self) {
+        // A chaser heads for its target's cell but stops short of it, so that
+        // cell is not reserved: otherwise the target would keep stepping away.
+        let mut taken: BTreeSet<Cell> = self
+            .units
+            .values()
+            .filter(|u| !u.chasing)
+            .filter_map(|u| u.path.back().copied())
+            .collect();
+        let parked: Vec<UnitId> =
+            self.units.iter().filter(|(_, u)| u.path.is_empty()).map(|(&id, _)| id).collect();
+        for id in parked {
+            let unit = &self.units[&id];
+            let here = unit.pos.cell();
+            if taken.insert(here) {
+                continue;
+            }
+            let range = i64::from(self.rules.units[unit.kind].range).pow(2);
+            let target = unit.target.and_then(|t| self.units.get(&t)).map(|t| t.pos);
+            let in_range =
+                |c: &Cell| target.is_none_or(|t| Pos::center_of(*c).distance_squared(t) <= range);
+            let free: Vec<Cell> = self
+                .map
+                .nearest_walkable(here, 80)
+                .into_iter()
+                .filter(|c| !taken.contains(c))
+                .collect();
+            let Some(&goal) = free.iter().find(|c| in_range(c)).or(free.first()) else { continue };
+            if let Some(path) = path::find(&self.map, here, goal)
+                && let Some(unit) = self.units.get_mut(&id)
+            {
+                taken.insert(goal);
+                unit.path = path.into();
+                unit.chasing = false;
             }
         }
     }
@@ -217,15 +262,18 @@ impl World {
         {
             unit.cooldown = kind.reload;
             hits.push((target, kind.damage));
-            events.push(Event::Fired { from: unit.pos, to });
+            events.push(Event::Fired { shooter: id, target, from: unit.pos, to });
         }
 
         if let Some((_, target)) = ordered {
             if victim.is_some() {
-                unit.path.clear();
+                if unit.chasing {
+                    unit.path.clear();
+                }
             } else if unit.path.back() != Some(&target.pos.cell()) {
                 let route = path::find(&self.map, unit.pos.cell(), target.pos.cell());
                 unit.path = route.unwrap_or_default().into();
+                unit.chasing = true;
             }
         }
         advance(&mut unit, kind.speed);
@@ -313,6 +361,28 @@ mod tests {
         }
         assert!(events.iter().any(|e| matches!(e, Event::Destroyed { id: 2, .. })));
         assert_eq!(w.winner(), Some(0));
+    }
+
+    #[test]
+    fn a_hunted_unit_stands_its_ground() {
+        let mut w = world("D....................b");
+        w.step(&[Command::Attack { player: 0, units: vec![1], target: 2 }]);
+        for _ in 0..60 {
+            w.step(&[]);
+            assert_eq!(w.unit(2).unwrap().pos.cell(), cell(21, 0));
+        }
+    }
+
+    #[test]
+    fn attackers_do_not_stack_on_one_cell() {
+        let mut w = world("BBB..................\nBBB..................\n....................b");
+        w.step(&[Command::Attack { player: 0, units: (1..=6).collect(), target: 7 }]);
+        for _ in 0..900 {
+            w.step(&[]);
+        }
+        assert_eq!(w.winner(), Some(0));
+        let cells: BTreeSet<Cell> = w.units().map(|(_, u)| u.pos.cell()).collect();
+        assert_eq!(cells.len(), w.units().count());
     }
 
     #[test]

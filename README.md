@@ -1,8 +1,21 @@
 # XWave
 
 An original real-time strategy game in Rust, built on [Bevy](https://bevy.org).
-Classic RTS feel, with its own units, maps and art. It contains no code or
-assets from any other game.
+It contains no code or assets from any other game.
+
+![Battle on the salt pan](docs/battle.png)
+
+The sea dried up long ago. Its people rebuilt their ships into machines that
+skate, crawl and wade across the salt, and now two of them fight over what is
+left: the round-sailed **Tidewrights** and the split-sailed **Kiln**.
+
+![All units](docs/units.png)
+
+| Unit | Role |
+|---|---|
+| Dustrunner | Fast scout: a land yacht with a light bolt gun |
+| Bulwark | Siege crawler: six legs, thick shell, a mortar |
+| Heronmast | Tall and fragile, with a long-range beam |
 
 ## Run
 
@@ -22,6 +35,8 @@ The first build compiles Bevy and takes a while. On Linux, first install
 
 You are teal. Destroy every coral unit to win.
 
+To look at the models up close: `cargo run -p xwave-client -- gallery`.
+
 ## Layout
 
 | Crate | Job |
@@ -35,13 +50,16 @@ Bevy, so it can be tested without a window. It is also *deterministic*: the same
 commands always produce the same match. Multiplayer can then send only commands
 over the network, instead of every unit's position.
 
-Units are in `assets/data/units.ini`, the map in `assets/maps/saltpan.map`.
+The models are Rust code too: `sculpt.rs` is a small kit of shapes and
+`models.rs` builds the units from them.
+
+Unit statistics are in `assets/data/units.ini`, the map in `assets/maps/saltpan.map`.
 Both are plain text and compiled into the game, so edit them and run again.
 
 ## Known limits
 
 - The enemy defends itself but does not attack yet.
-- Units can overlap when they chase the same target.
+- Units pass through each other while moving.
 
 ## Next
 
@@ -49,3 +67,7 @@ Both are plain text and compiled into the game, so edit them and run again.
 2. Buildings, resources and unit production
 3. Fog of war and a minimap
 4. Multiplayer
+
+## Credits
+
+The font is Chakra Petch, under the SIL Open Font License (`assets/fonts/OFL.txt`).

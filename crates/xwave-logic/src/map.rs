@@ -11,6 +11,8 @@ pub enum Terrain {
     Ground,
     Rock,
     Water,
+    /// An old ship's skeleton: blocks the way like rock.
+    Wreck,
 }
 
 /// A starting unit drawn on the map: upper case is player 0, lower case player 1.
@@ -29,7 +31,7 @@ pub struct Map {
 }
 
 impl Map {
-    /// `.` ground, `#` rock, `~` water, letters are starting units.
+    /// `.` ground, `#` rock, `~` water, `%` shipwreck, letters are starting units.
     pub fn parse(text: &str) -> Result<Self, String> {
         let rows: Vec<&str> = text.lines().filter(|l| !l.is_empty()).collect();
         let width = rows.first().ok_or("the map is empty")?.chars().count();
@@ -44,6 +46,7 @@ impl Map {
                     '.' => Terrain::Ground,
                     '#' => Terrain::Rock,
                     '~' => Terrain::Water,
+                    '%' => Terrain::Wreck,
                     c if c.is_ascii_alphabetic() => {
                         spawns.push(Spawn { letter: c, cell: Cell { x: x as i32, y: y as i32 } });
                         Terrain::Ground
